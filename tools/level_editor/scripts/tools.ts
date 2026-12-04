@@ -11,6 +11,7 @@ import { downloadReleaseCommand } from "../launcher/releaseDownload";
 import { downloadFile } from "../launcher/download";
 import { fetchOnlineLevel } from "./modio";
 import { listOnlineLevelsCommand } from "../launcher/onlineLevels";
+import { checkLevelUpdatesCommand } from "../launcher/levelUpdates";
 import { checkUpdate } from "../launcher/updateCheck";
 
 export type ToolsCommand =
@@ -18,6 +19,7 @@ export type ToolsCommand =
   | { kind: "editor" }
   | { kind: "check-update"; version: string }
   | { kind: "list-online-levels"; name: string }
+  | { kind: "check-level-updates" }
   | { kind: "download-level"; modId: number }
   | { kind: "download-release"; version: string }
   | { kind: "usage" };
@@ -26,6 +28,7 @@ export const USAGE = `usage: c1x_tools build-level <level>
        c1x_tools editor
        c1x_tools check-update <version>
        c1x_tools list-online-levels [name]
+       c1x_tools check-level-updates
        c1x_tools download-level <id>
        c1x_tools download-release <version>
        (from tools/level_editor: npm run build-level -- <level>, npm run editor)
@@ -41,6 +44,9 @@ export const USAGE = `usage: c1x_tools build-level <level>
   list-online-levels
                lists the 10 most downloaded levels shared on mod.io, or those
                with name in theirs, one a line: its id, author and name
+  check-level-updates
+               lists the levels in level_src downloaded from mod.io that have
+               a newer file there, one a line: its folder and id
   download-level
                downloads the level with that id from mod.io into level_src,
                then builds it
@@ -66,6 +72,9 @@ export function toolsCommand(args: string[]): ToolsCommand {
   }
   if (command === "list-online-levels") {
     return { kind: "list-online-levels", name: rest.join(" ") };
+  }
+  if (command === "check-level-updates" && rest.length === 0) {
+    return { kind: "check-level-updates" };
   }
   if (command === "download-release" && rest.length === 1) {
     return { kind: "download-release", version: rest[0] };
@@ -111,6 +120,7 @@ export type ToolsHandlers = {
   editor: () => Promise<boolean>;
   checkUpdate: (version: string) => Promise<number>;
   listOnlineLevels: (name: string) => Promise<number>;
+  checkLevelUpdates: () => Promise<number>;
   downloadLevel: (modId: number) => Promise<number>;
   downloadRelease: (version: string) => Promise<number>;
 };
@@ -122,6 +132,7 @@ export function toolsHandlers(repo: string): ToolsHandlers {
     editor: () => runEditor(repo),
     checkUpdate: (version) => checkUpdate(version, console.log),
     listOnlineLevels: (name) => listOnlineLevelsCommand(name, console.log),
+    checkLevelUpdates: () => checkLevelUpdatesCommand(repoFolders(repo).sourcesDir, console.log),
     downloadLevel: (modId) => runDownloadLevel(repo, modId),
     downloadRelease: (version) => downloadReleaseCommand(repo, version, console.log),
   };
@@ -141,6 +152,9 @@ export async function runTools(args: string[], handlers: ToolsHandlers): Promise
   }
   if (command.kind === "list-online-levels") {
     return handlers.listOnlineLevels(command.name);
+  }
+  if (command.kind === "check-level-updates") {
+    return handlers.checkLevelUpdates();
   }
   if (command.kind === "download-release") {
     return handlers.downloadRelease(command.version);
